@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Dashboard</h2>
+
+<!-- Exchange Rate Ticker -->
+<div class="ticker" id="ticker">
+    <span class="ticker-label">BTC/ZAR:</span>
+    <span class="ticker-value" id="ticker-zar">loading...</span>
+    <span class="ticker-label">1 sat =</span>
+    <span class="ticker-value" id="ticker-sat">loading...</span>
+</div>
+
+<!-- Action Card -->
+<div class="card-grid">
+    <a href="/offramp" class="card-link">
+        <div class="card">
+            <div class="card-icon">&#127974;</div>
+            <div class="card-title">Off-ramp to Bank</div>
+            <div class="card-desc">Convert Lightning sats to ZAR and send to a South African bank account via MavaPay</div>
+        </div>
+    </a>
+</div>
+
+<!-- How it works -->
+<div class="info-box">
+    <strong>How it works:</strong><br>
+    1. Click "Off-ramp to Bank" and enter the amount + bank details<br>
+    2. MavaPay verifies the bank account and creates a quote<br>
+    3. You pay the Lightning invoice (from any wallet)<br>
+    4. MavaPay converts BTC to ZAR and sends it to the bank account
+</div>
+
+<!-- Info -->
+<div class="info-box">
+    This demo uses the <strong>MavaPay staging API</strong> -- no real money is involved.
+    You need a MavaPay API key to use this app.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Fetch exchange rates
+    fetch('/api/price')
+        .then(r => r.json())
+        .then(data => {
+            if (data.error) return;
+            const satPrice = data.sat_price;
+            const btcPrice = data.btc_price;
+            if (satPrice) {
+                document.getElementById('ticker-sat').textContent =
+                    parseFloat(satPrice).toFixed(4) + ' ZAR';
+            }
+            if (btcPrice) {
+                document.getElementById('ticker-zar').textContent =
+                    'R ' + parseInt(btcPrice).toLocaleString();
+            }
+        })
+        .catch(() => {
+            document.getElementById('ticker-zar').textContent = 'unavailable';
+            document.getElementById('ticker-sat').textContent = 'unavailable';
+        });
+</script>
+{% endblock %}

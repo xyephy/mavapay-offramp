@@ -1,0 +1,5 @@
+flask
+qrcode
+Pillow
+requests
+python-dotenv

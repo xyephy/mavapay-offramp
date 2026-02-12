@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Off-ramp to Bank Account</h2>
+
+<!-- Step Indicator -->
+<div class="steps">
+    <div class="step active" id="step-1">
+        <span class="step-number">1</span>
+        <span>Details</span>
+    </div>
+    <div class="step-line" id="line-1"></div>
+    <div class="step" id="step-2">
+        <span class="step-number">2</span>
+        <span>Pay Invoice</span>
+    </div>
+    <div class="step-line" id="line-2"></div>
+    <div class="step" id="step-3">
+        <span class="step-number">3</span>
+        <span>Complete</span>
+    </div>
+</div>
+
+<!-- STEP 1: Amount + Bank Details -->
+<div id="section-details" class="card">
+    <h3>Payout Details</h3>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label>Amount (satoshis)</label>
+            <input type="number" id="amount" placeholder="e.g. 50000" min="100" required>
+        </div>
+        <div class="form-group">
+            <label>Target Currency</label>
+            <select id="currency" onchange="loadBanks()">
+                <option value="ZAR" data-country="ZA">ZAR - South African Rand</option>
+                <option value="NGN" data-country="NG">NGN - Nigerian Naira</option>
+                <option value="KES" data-country="KE">KES - Kenyan Shilling</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="section-title">Bank Details</div>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label>Bank</label>
+            <select id="bank">
+                <option value="">Loading banks...</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Account Number</label>
+            <input type="text" id="account-number" placeholder="e.g. 0123456789">
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>Account Name</label>
+        <div style="display: flex; gap: 10px;">
+            <input type="text" id="account-name" placeholder="Verified name appears here" readonly
+                   style="flex:1; background-color: #111;">
+            <button class="btn btn-secondary btn-sm" onclick="verifyAccount()">Verify</button>
+        </div>
+    </div>
+
+    <button class="btn btn-primary" id="quote-btn" onclick="getQuote()" style="margin-top: 10px;">
+        Get Quote
+    </button>
+</div>
+
+<!-- STEP 2: Quote + Lightning Invoice -->
+<div id="section-invoice" class="hidden">
+    <div class="quote-card">
+        <h3>Exchange Quote</h3>
+        <div class="quote-row">
+            <span class="quote-label">You send</span>
+            <span class="quote-value amount" id="q-send"></span>
+        </div>
+        <div class="quote-row">
+            <span class="quote-label">Exchange rate</span>
+            <span class="quote-value highlight" id="q-rate"></span>
+        </div>
+        <div class="quote-row">
+            <span class="quote-label">Fee</span>
+            <span class="quote-value" id="q-fee"></span>
+        </div>
+        <div class="quote-row">
+            <span class="quote-label">Recipient gets</span>
+            <span class="quote-value amount" id="q-receive"></span>
+        </div>
+        <div class="quote-row">
+            <span class="quote-label">Expires</span>
+            <span class="quote-value" id="q-expiry"></span>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Pay this Lightning Invoice</h3>
+        <p style="color: #aaa; margin-bottom: 15px;">
+            Pay the invoice below to trigger the bank payout.
+            MavaPay will send funds to the bank account automatically.
+        </p>
+
+        <div style="text-align: center;">
+            <div class="qr-container">
+                <img id="offramp-qr" src="" alt="QR Code">
+            </div>
+        </div>
+
+        <div class="invoice-box">
+            <span class="invoice-text" id="offramp-invoice"></span>
+            <button class="copy-btn" onclick="copyOfframpInvoice()">Copy</button>
+        </div>
+
+        <div id="offramp-status" class="status-box status-waiting">
+            <div class="spinner"></div>
+            <div class="status-text">Waiting for Lightning payment...</div>
+        </div>
+    </div>
+</div>
+
+<!-- STEP 3: Complete -->
+<div id="section-complete" class="hidden">
+    <div class="card" style="border-color: #4ec9b0; text-align: center;">
+        <div style="font-size: 3em; margin-bottom: 10px;">&#10003;</div>
+        <h3 style="color: #4ec9b0;">Payout Initiated!</h3>
+        <p style="color: #aaa; margin: 15px 0;">
+            Funds are being sent to the bank account.
+        </p>
+        <div id="payout-details" style="margin: 15px 0;"></div>
+        <span class="badge badge-complete" id="payout-badge">Processing</span>
+    </div>
+    <div style="margin-top: 20px; text-align: center;">
+        <button class="btn btn-secondary" onclick="location.reload()">New Payout</button>
+        <a href="/" class="btn btn-secondary" style="margin-left: 10px;">Dashboard</a>
+    </div>
+</div>
+
+<!-- Error -->
+<div id="offramp-error" class="hidden">
+    <div class="error-box" id="offramp-error-text"></div>
+    <button class="btn btn-secondary" onclick="location.reload()">Try Again</button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let pollInterval = null;
+    let currentHash = null;
+
+    // Load banks on page load
+    document.addEventListener('DOMContentLoaded', loadBanks);
+
+    function loadBanks() {
+        const currency = document.getElementById('currency');
+        const country = currency.options[currency.selectedIndex].dataset.country;
+        const bankSelect = document.getElementById('bank');
+        bankSelect.innerHTML = '<option value="">Loading...</option>';
+
+        fetch('/api/banks/' + country)
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    bankSelect.innerHTML = '<option value="">Failed to load banks</option>';
+                    return;
+                }
+                const banks = data.data || data;
+                bankSelect.innerHTML = '<option value="">Select a bank</option>';
+                (Array.isArray(banks) ? banks : []).forEach(bank => {
+                    const opt = document.createElement('option');
+                    if (typeof bank === 'string') {
+                        // MavaPay ZA returns plain strings (bank name = bank code)
+                        opt.value = bank;
+                        opt.textContent = bank;
+                    } else {
+                        opt.value = bank.nipBankCode || bank.bankCode || '';
+                        opt.textContent = bank.bankName || bank.name || 'Unknown';
+                    }
+                    opt.dataset.name = opt.textContent;
+                    bankSelect.appendChild(opt);
+                });
+            })
+            .catch(() => {
+                bankSelect.innerHTML = '<option value="">Error loading banks</option>';
+            });
+    }
+
+    function verifyAccount() {
+        const bankSelect = document.getElementById('bank');
+        const bankCode = bankSelect.value;
+        const accountNumber = document.getElementById('account-number').value;
+        const nameInput = document.getElementById('account-name');
+
+        if (!bankCode || !accountNumber) {
+            alert('Select a bank and enter account number first');
+            return;
+        }
+
+        nameInput.value = 'Verifying...';
+
+        fetch('/api/verify_account', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({bank_code: bankCode, account_number: accountNumber})
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.error) {
+                nameInput.value = 'Verification failed';
+                return;
+            }
+            const name = (data.data || data).accountName || 'Unknown';
+            nameInput.value = name;
+        })
+        .catch(() => {
+            nameInput.value = 'Verification failed';
+        });
+    }
+
+    function getQuote() {
+        const amount = document.getElementById('amount').value;
+        const currency = document.getElementById('currency').value;
+        const bankSelect = document.getElementById('bank');
+        const bankCode = bankSelect.value;
+        const bankName = bankSelect.options[bankSelect.selectedIndex].dataset.name || '';
+        const accountNumber = document.getElementById('account-number').value;
+        const accountName = document.getElementById('account-name').value;
+
+        if (!amount || !bankCode || !accountNumber || !accountName) {
+            alert('Fill in all fields and verify the account first');
+            return;
+        }
+
+        const btn = document.getElementById('quote-btn');
+        btn.disabled = true;
+        btn.textContent = 'Getting quote...';
+
+        fetch('/api/get_quote', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                amount: parseInt(amount),
+                currency: currency,
+                bank_code: bankCode,
+                bank_name: bankName,
+                account_number: accountNumber,
+                account_name: accountName
+            })
+        })
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.textContent = 'Get Quote';
+
+            if (data.error) {
+                showOfframpError(data.error);
+                return;
+            }
+
+            // Update step indicators
+            setStep(2);
+
+            // Show quote details
+            document.getElementById('q-send').textContent = (data.amount_sats || amount) + ' sats';
+            document.getElementById('q-rate').textContent = data.exchange_rate || 'N/A';
+            document.getElementById('q-fee').textContent = (data.fee_sats || '0') + ' sats';
+            document.getElementById('q-receive').textContent = data.fiat_amount || 'N/A';
+            document.getElementById('q-expiry').textContent = data.expiry || 'N/A';
+
+            // Show Lightning invoice
+            if (data.qr_base64) {
+                document.getElementById('offramp-qr').src = 'data:image/png;base64,' + data.qr_base64;
+            }
+            document.getElementById('offramp-invoice').textContent = data.invoice || '';
+
+            // Show section
+            document.getElementById('section-details').classList.add('hidden');
+            document.getElementById('section-invoice').classList.remove('hidden');
+            document.getElementById('section-invoice').classList.add('fade-in');
+
+            // Store hash and start polling
+            currentHash = data.hash;
+            if (currentHash) startPayoutPolling(currentHash);
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.textContent = 'Get Quote';
+            showOfframpError('Failed to get quote: ' + err.message);
+        });
+    }
+
+    function startPayoutPolling(hash) {
+        if (pollInterval) clearInterval(pollInterval);
+        pollInterval = setInterval(() => {
+            fetch('/api/check_payout/' + hash)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'complete' || data.status === 'success' || data.paid) {
+                        clearInterval(pollInterval);
+                        showPayoutComplete(data);
+                    }
+                })
+                .catch(() => {});
+        }, 3000);
+    }
+
+    function showPayoutComplete(data) {
+        setStep(3);
+        document.getElementById('section-invoice').classList.add('hidden');
+        document.getElementById('section-complete').classList.remove('hidden');
+        document.getElementById('section-complete').classList.add('fade-in');
+
+        if (data.details) {
+            document.getElementById('payout-details').innerHTML = data.details;
+        }
+    }
+
+    function setStep(num) {
+        for (let i = 1; i <= 3; i++) {
+            const step = document.getElementById('step-' + i);
+            const line = document.getElementById('line-' + (i-1));
+            step.className = 'step';
+            if (i < num) {
+                step.classList.add('done');
+                if (line) line.classList.add('done');
+            } else if (i === num) {
+                step.classList.add('active');
+            }
+        }
+    }
+
+    function showOfframpError(message) {
+        document.getElementById('section-details').classList.add('hidden');
+        document.getElementById('offramp-error').classList.remove('hidden');
+        document.getElementById('offramp-error-text').textContent = message;
+    }
+
+    function copyOfframpInvoice() {
+        const text = document.getElementById('offramp-invoice').textContent;
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.querySelector('#section-invoice .copy-btn');
+            btn.textContent = 'Copied!';
+            btn.classList.add('copied');
+            setTimeout(() => {
+                btn.textContent = 'Copy';
+                btn.classList.remove('copied');
+            }, 2000);
+        });
+    }
+</script>
+{% endblock %}

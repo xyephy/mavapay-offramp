@@ -1,0 +1,599 @@
+/* MavaPay Off-ramp Demo */
+/* Dark theme */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: #000;
+    color: #fff;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ---- Header & Nav ---- */
+
+header {
+    background-color: #111;
+    border-bottom: 2px solid #ffeb3b;
+    padding: 0 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+}
+
+header h1 {
+    color: #ffeb3b;
+    font-size: 1.2em;
+    letter-spacing: 1px;
+}
+
+nav {
+    display: flex;
+    gap: 8px;
+}
+
+nav a {
+    color: #888;
+    text-decoration: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.9em;
+    transition: all 0.2s;
+}
+
+nav a:hover {
+    color: #fff;
+    background-color: #222;
+}
+
+nav a.active {
+    color: #ffeb3b;
+    background-color: #1e1e1e;
+}
+
+.api-status {
+    font-size: 0.8em;
+    color: #888;
+}
+
+.api-status .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 5px;
+    background-color: #555;
+}
+
+.api-status .dot.online {
+    background-color: #4ec9b0;
+}
+
+/* ---- Main Content ---- */
+
+main {
+    flex: 1;
+    max-width: 900px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 30px 20px;
+}
+
+h2 {
+    color: #ffeb3b;
+    font-size: 1.5em;
+    margin-bottom: 20px;
+    letter-spacing: 1px;
+}
+
+h3 {
+    color: #ff9800;
+    font-size: 1.1em;
+    margin-bottom: 12px;
+}
+
+/* ---- Cards ---- */
+
+.card {
+    background-color: #1e1e1e;
+    border: 1px solid #333;
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 20px;
+    transition: border-color 0.2s;
+}
+
+.card:hover {
+    border-color: #555;
+}
+
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+.card-link {
+    text-decoration: none;
+    color: inherit;
+}
+
+.card-link .card {
+    cursor: pointer;
+}
+
+.card-link .card:hover {
+    border-color: #ffeb3b;
+    transform: translateY(-2px);
+    transition: all 0.2s;
+}
+
+.card-icon {
+    font-size: 2em;
+    margin-bottom: 10px;
+}
+
+.card-title {
+    color: #fff;
+    font-size: 1.1em;
+    font-weight: bold;
+    margin-bottom: 6px;
+}
+
+.card-desc {
+    color: #aaa;
+    font-size: 0.9em;
+}
+
+/* ---- Exchange Rate Ticker ---- */
+
+.ticker {
+    background-color: #111;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 20px;
+    font-size: 0.85em;
+}
+
+.ticker-label {
+    color: #888;
+}
+
+.ticker-value {
+    color: #4ec9b0;
+    font-weight: bold;
+}
+
+/* ---- Forms ---- */
+
+.form-group {
+    margin-bottom: 16px;
+}
+
+.form-group label {
+    display: block;
+    color: #aaa;
+    font-size: 0.85em;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.form-group input,
+.form-group select {
+    width: 100%;
+    background-color: #1e1e1e;
+    border: 1px solid #333;
+    color: #fff;
+    padding: 12px 16px;
+    border-radius: 6px;
+    font-size: 1em;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    border-color: #ffeb3b;
+}
+
+.form-group input::placeholder {
+    color: #555;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+/* ---- Buttons ---- */
+
+.btn {
+    display: inline-block;
+    padding: 12px 28px;
+    border: none;
+    border-radius: 6px;
+    font-size: 1em;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    text-align: center;
+}
+
+.btn-primary {
+    background-color: #ffeb3b;
+    color: #000;
+}
+
+.btn-primary:hover {
+    background-color: #fff176;
+    transform: translateY(-1px);
+}
+
+.btn-secondary {
+    background-color: #333;
+    color: #fff;
+}
+
+.btn-secondary:hover {
+    background-color: #444;
+}
+
+.btn-success {
+    background-color: #4ec9b0;
+    color: #000;
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.btn-sm {
+    padding: 8px 16px;
+    font-size: 0.85em;
+}
+
+/* ---- QR Code & Invoice ---- */
+
+.qr-container {
+    text-align: center;
+    padding: 20px;
+    background-color: #fff;
+    border-radius: 10px;
+    display: inline-block;
+    margin: 15px 0;
+}
+
+.qr-container img {
+    width: 220px;
+    height: 220px;
+}
+
+.invoice-box {
+    background-color: #111;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 16px;
+    margin: 15px 0;
+    position: relative;
+}
+
+.invoice-text {
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 0.75em;
+    color: #4ec9b0;
+    word-break: break-all;
+    line-height: 1.4;
+    padding-right: 80px;
+}
+
+.copy-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background-color: #333;
+    color: #fff;
+    border: 1px solid #555;
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-size: 0.8em;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.copy-btn:hover {
+    background-color: #444;
+    border-color: #ffeb3b;
+}
+
+.copy-btn.copied {
+    background-color: #4ec9b0;
+    color: #000;
+    border-color: #4ec9b0;
+}
+
+/* ---- Payment Status ---- */
+
+.status-box {
+    text-align: center;
+    padding: 20px;
+    border-radius: 8px;
+    margin: 15px 0;
+}
+
+.status-waiting {
+    background-color: #1e1e1e;
+    border: 1px solid #ff9800;
+}
+
+.status-paid {
+    background-color: #0d3028;
+    border: 1px solid #4ec9b0;
+}
+
+.status-text {
+    font-size: 1.1em;
+    font-weight: bold;
+    margin-top: 8px;
+}
+
+.status-waiting .status-text {
+    color: #ff9800;
+}
+
+.status-paid .status-text {
+    color: #4ec9b0;
+}
+
+/* ---- Spinner ---- */
+
+.spinner {
+    width: 30px;
+    height: 30px;
+    border: 3px solid #333;
+    border-top-color: #ff9800;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 10px;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ---- Step Indicator ---- */
+
+.steps {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin-bottom: 30px;
+}
+
+.step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #555;
+    font-size: 0.85em;
+}
+
+.step.active {
+    color: #ffeb3b;
+}
+
+.step.done {
+    color: #4ec9b0;
+}
+
+.step-number {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 0.85em;
+}
+
+.step.active .step-number {
+    background-color: #ffeb3b;
+    color: #000;
+    border-color: #ffeb3b;
+}
+
+.step.done .step-number {
+    background-color: #4ec9b0;
+    color: #000;
+    border-color: #4ec9b0;
+}
+
+.step-line {
+    width: 40px;
+    height: 2px;
+    background-color: #333;
+    margin: 0 4px;
+}
+
+.step.done + .step-line,
+.step-line.done {
+    background-color: #4ec9b0;
+}
+
+/* ---- Quote Card ---- */
+
+.quote-card {
+    background-color: #1e1e1e;
+    border: 1px solid #4ec9b0;
+    border-radius: 10px;
+    padding: 24px;
+    margin: 15px 0;
+}
+
+.quote-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid #2a2a2a;
+}
+
+.quote-row:last-child {
+    border-bottom: none;
+}
+
+.quote-label {
+    color: #888;
+}
+
+.quote-value {
+    color: #fff;
+    font-weight: bold;
+}
+
+.quote-value.highlight {
+    color: #4ec9b0;
+    font-size: 1.2em;
+}
+
+.quote-value.amount {
+    color: #ff9800;
+    font-size: 1.3em;
+}
+
+/* ---- Status Badges ---- */
+
+.badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8em;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.badge-pending {
+    background-color: #332800;
+    color: #ff9800;
+    border: 1px solid #ff9800;
+}
+
+.badge-complete {
+    background-color: #0d3028;
+    color: #4ec9b0;
+    border: 1px solid #4ec9b0;
+}
+
+.badge-failed {
+    background-color: #330d15;
+    color: #e91e63;
+    border: 1px solid #e91e63;
+}
+
+/* ---- Info Box ---- */
+
+.info-box {
+    background-color: #111;
+    border-left: 3px solid #ffeb3b;
+    padding: 12px 16px;
+    margin: 15px 0;
+    font-size: 0.9em;
+    color: #ccc;
+    border-radius: 0 6px 6px 0;
+}
+
+.info-box code {
+    background-color: #1e1e1e;
+    color: #4ec9b0;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.9em;
+}
+
+/* ---- Error ---- */
+
+.error-box {
+    background-color: #1e0a10;
+    border: 1px solid #e91e63;
+    border-radius: 8px;
+    padding: 16px;
+    color: #e91e63;
+    margin: 15px 0;
+}
+
+/* ---- Section Divider ---- */
+
+.section-title {
+    color: #888;
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin: 30px 0 15px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #222;
+}
+
+/* ---- Hidden Sections (JS toggle) ---- */
+
+.hidden {
+    display: none;
+}
+
+.fade-in {
+    animation: fadeIn 0.3s ease-in;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- Footer ---- */
+
+footer {
+    text-align: center;
+    padding: 20px;
+    color: #555;
+    font-size: 0.8em;
+    border-top: 1px solid #222;
+    margin-top: auto;
+}
+
+footer a {
+    color: #ff9800;
+    text-decoration: none;
+}
+
+/* ---- Responsive ---- */
+
+@media (max-width: 600px) {
+    header {
+        flex-direction: column;
+        height: auto;
+        padding: 15px;
+        gap: 10px;
+    }
+
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+}

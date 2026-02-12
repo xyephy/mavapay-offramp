@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MavaPay Off-ramp Demo</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <h1>MavaPay Off-ramp</h1>
+        <nav>
+            <a href="/" class="{% if request.path == '/' %}active{% endif %}">Dashboard</a>
+            <a href="/offramp" class="{% if '/offramp' in request.path %}active{% endif %}">Off-ramp</a>
+        </nav>
+        <div class="api-status">
+            <span class="dot" id="status-dot"></span>
+            <span id="status-text">checking...</span>
+        </div>
+    </header>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        MavaPay Off-ramp Demo |
+        <a href="https://docs.mavapay.co" target="_blank">MavaPay Docs</a>
+    </footer>
+
+    <script>
+        // Check API connectivity on page load
+        fetch('/api/health')
+            .then(r => r.json())
+            .then(data => {
+                const dot = document.getElementById('status-dot');
+                const text = document.getElementById('status-text');
+                if (data.mavapay) {
+                    dot.classList.add('online');
+                    text.textContent = 'MavaPay connected';
+                } else {
+                    text.textContent = 'MavaPay offline';
+                }
+            })
+            .catch(() => {
+                document.getElementById('status-text').textContent = 'offline';
+            });
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Transaction Status</h2>
+
+{% if error %}
+<div class="error-box">{{ error }}</div>
+{% elif order %}
+<div class="card">
+    <div class="quote-row">
+        <span class="quote-label">Transaction Hash</span>
+        <span class="quote-value" style="font-family: monospace; font-size: 0.8em;">
+            {{ order.get('hash', order.get('id', 'N/A')) }}
+        </span>
+    </div>
+    <div class="quote-row">
+        <span class="quote-label">Status</span>
+        <span>
+            {% set status = order.get('status', 'unknown') %}
+            {% if status in ['complete', 'success', 'paid'] %}
+            <span class="badge badge-complete">{{ status }}</span>
+            {% elif status in ['failed', 'error'] %}
+            <span class="badge badge-failed">{{ status }}</span>
+            {% else %}
+            <span class="badge badge-pending">{{ status }}</span>
+            {% endif %}
+        </span>
+    </div>
+    {% if order.get('amount') %}
+    <div class="quote-row">
+        <span class="quote-label">Amount</span>
+        <span class="quote-value">{{ order.get('amount') }}</span>
+    </div>
+    {% endif %}
+    {% if order.get('createdAt') %}
+    <div class="quote-row">
+        <span class="quote-label">Created</span>
+        <span class="quote-value">{{ order.get('createdAt') }}</span>
+    </div>
+    {% endif %}
+</div>
+{% else %}
+<div class="info-box">No transaction data available.</div>
+{% endif %}
+
+<a href="/" class="btn btn-secondary" style="margin-top: 20px;">Back to Dashboard</a>
+{% endblock %}
