@@ -27,8 +27,10 @@
 
     <div class="form-row">
         <div class="form-group">
-            <label>Amount (satoshis)</label>
-            <input type="number" id="amount" placeholder="e.g. 50000" min="100" required>
+            <label>Amount (ZAR)</label>
+            <input type="number" id="amount" placeholder="e.g. 50" min="1" step="0.01" required
+                   oninput="updateSatsEstimate()">
+            <small id="sats-estimate" style="color: #4ec9b0; font-size: 0.8em; margin-top: 4px; display: block;"></small>
         </div>
         <div class="form-group">
             <label>Target Currency</label>
@@ -56,12 +58,15 @@
     </div>
 
     <div class="form-group">
-        <label>Account Name</label>
+        <label>Account Holder Name</label>
         <div style="display: flex; gap: 10px;">
-            <input type="text" id="account-name" placeholder="Verified name appears here" readonly
-                   style="flex:1; background-color: #111;">
-            <button class="btn btn-secondary btn-sm" onclick="verifyAccount()">Verify</button>
+            <input type="text" id="account-name" placeholder="Enter account holder name"
+                   style="flex:1;">
+            <button class="btn btn-secondary btn-sm" id="verify-btn" onclick="verifyAccount()">Verify</button>
         </div>
+        <small id="verify-hint" style="color: #666; font-size: 0.8em; margin-top: 4px; display: block;">
+            Verify is available for Nigerian accounts only. For ZA/KE, type the name manually.
+        </small>
     </div>
 
     <button class="btn btn-primary" id="quote-btn" onclick="getQuote()" style="margin-top: 10px;">
@@ -124,13 +129,36 @@
 <div id="section-complete" class="hidden">
     <div class="card" style="border-color: #4ec9b0; text-align: center;">
         <div style="font-size: 3em; margin-bottom: 10px;">&#10003;</div>
-        <h3 style="color: #4ec9b0;">Payout Initiated!</h3>
+        <h3 style="color: #4ec9b0;">Payout Complete!</h3>
         <p style="color: #aaa; margin: 15px 0;">
-            Funds are being sent to the bank account.
+            Funds have been sent to the bank account.
         </p>
-        <div id="payout-details" style="margin: 15px 0;"></div>
-        <span class="badge badge-complete" id="payout-badge">Processing</span>
     </div>
+
+    <div class="quote-card" id="payout-summary">
+        <h3>Transaction Summary</h3>
+        <div class="quote-row">
+            <span class="quote-label">You sent</span>
+            <span class="quote-value amount" id="summary-sats"></span>
+        </div>
+        <div class="quote-row">
+            <span class="quote-label">Recipient received</span>
+            <span class="quote-value amount" id="summary-zar"></span>
+        </div>
+        <div class="quote-row">
+            <span class="quote-label">Bank</span>
+            <span class="quote-value" id="summary-bank"></span>
+        </div>
+        <div class="quote-row">
+            <span class="quote-label">Account</span>
+            <span class="quote-value" id="summary-account"></span>
+        </div>
+        <div class="quote-row">
+            <span class="quote-label">Status</span>
+            <span id="summary-status"></span>
+        </div>
+    </div>
+
     <div style="margin-top: 20px; text-align: center;">
         <button class="btn btn-secondary" onclick="location.reload()">New Payout</button>
         <a href="/" class="btn btn-secondary" style="margin-left: 10px;">Dashboard</a>
@@ -149,8 +177,29 @@
     let pollInterval = null;
     let currentHash = null;
 
-    // Load banks on page load
-    document.addEventListener('DOMContentLoaded', loadBanks);
+    let satPriceZar = 0;
+
+    // Load banks and exchange rate on page load
+    document.addEventListener('DOMContentLoaded', () => {
+        loadBanks();
+        fetch('/api/price')
+            .then(r => r.json())
+            .then(data => {
+                if (data.sat_price) satPriceZar = parseFloat(data.sat_price);
+            })
+            .catch(() => {});
+    });
+
+    function updateSatsEstimate() {
+        const hint = document.getElementById('sats-estimate');
+        const zar = parseFloat(document.getElementById('amount').value);
+        if (!zar || !satPriceZar) {
+            hint.textContent = '';
+            return;
+        }
+        const sats = Math.round(zar / satPriceZar);
+        hint.textContent = '~ ' + sats.toLocaleString() + ' sats';
+    }
 
     function loadBanks() {
         const currency = document.getElementById('currency');
@@ -187,6 +236,12 @@
     }
 
     function verifyAccount() {
+        const currency = document.getElementById('currency').value;
+        if (currency !== 'NGN') {
+            alert('Account verification is only available for Nigerian (NGN) accounts. Please type the account holder name manually.');
+            return;
+        }
+
         const bankSelect = document.getElementById('bank');
         const bankCode = bankSelect.value;
         const accountNumber = document.getElementById('account-number').value;
@@ -207,7 +262,8 @@
         .then(r => r.json())
         .then(data => {
             if (data.error) {
-                nameInput.value = 'Verification failed';
+                nameInput.value = '';
+                alert('Verification failed: ' + data.error);
                 return;
             }
             const name = (data.data || data).accountName || 'Unknown';
@@ -240,7 +296,7 @@
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
-                amount: parseInt(amount),
+                amount: parseFloat(amount),
                 currency: currency,
                 bank_code: bankCode,
                 bank_name: bankName,
@@ -262,10 +318,10 @@
             setStep(2);
 
             // Show quote details
-            document.getElementById('q-send').textContent = (data.amount_sats || amount) + ' sats';
+            document.getElementById('q-send').textContent = (data.amount_sats || '?') + ' sats';
             document.getElementById('q-rate').textContent = data.exchange_rate || 'N/A';
             document.getElementById('q-fee').textContent = (data.fee_sats || '0') + ' sats';
-            document.getElementById('q-receive').textContent = data.fiat_amount || 'N/A';
+            document.getElementById('q-receive').textContent = 'R ' + amount;
             document.getElementById('q-expiry').textContent = data.expiry || 'N/A';
 
             // Show Lightning invoice
@@ -296,7 +352,7 @@
             fetch('/api/check_payout/' + hash)
                 .then(r => r.json())
                 .then(data => {
-                    if (data.status === 'complete' || data.status === 'success' || data.paid) {
+                    if (data.status === 'SUCCESS' || data.paid) {
                         clearInterval(pollInterval);
                         showPayoutComplete(data);
                     }
@@ -311,8 +367,38 @@
         document.getElementById('section-complete').classList.remove('hidden');
         document.getElementById('section-complete').classList.add('fade-in');
 
-        if (data.details) {
-            document.getElementById('payout-details').innerHTML = data.details;
+        // Populate transaction summary from quote details saved earlier
+        const satsEl = document.getElementById('summary-sats');
+        const zarEl = document.getElementById('summary-zar');
+        const bankEl = document.getElementById('summary-bank');
+        const accountEl = document.getElementById('summary-account');
+        const statusEl = document.getElementById('summary-status');
+
+        satsEl.textContent = (document.getElementById('q-send').textContent) || 'N/A';
+        zarEl.textContent = (document.getElementById('q-receive').textContent) || 'N/A';
+
+        // Get bank/account from the form inputs
+        const bankSelect = document.getElementById('bank');
+        bankEl.textContent = bankSelect.options[bankSelect.selectedIndex].dataset.name || 'N/A';
+        accountEl.textContent = document.getElementById('account-number').value || 'N/A';
+
+        // Status badge
+        const status = (data.status || 'SUCCESS').toUpperCase();
+        if (status === 'SUCCESS') {
+            statusEl.innerHTML = '<span class="badge badge-complete">SUCCESS</span>';
+        } else {
+            statusEl.innerHTML = '<span class="badge badge-pending">' + status + '</span>';
+        }
+
+        // Update from transaction data if available
+        if (data.data) {
+            const tx = data.data;
+            const meta = tx.zarTransactionMetadata || {};
+            if (meta.bankName) bankEl.textContent = meta.bankName;
+            if (meta.bankAccountNumber) accountEl.textContent = meta.bankAccountNumber;
+            if (tx.amount) {
+                zarEl.textContent = 'R ' + (tx.amount / 100).toFixed(2);
+            }
         }
     }
 

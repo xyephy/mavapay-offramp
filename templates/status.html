@@ -17,9 +17,9 @@
         <span class="quote-label">Status</span>
         <span>
             {% set status = order.get('status', 'unknown') %}
-            {% if status in ['complete', 'success', 'paid'] %}
+            {% if status.upper() in ['COMPLETE', 'SUCCESS', 'PAID'] %}
             <span class="badge badge-complete">{{ status }}</span>
-            {% elif status in ['failed', 'error'] %}
+            {% elif status.upper() in ['FAILED', 'ERROR'] %}
             <span class="badge badge-failed">{{ status }}</span>
             {% else %}
             <span class="badge badge-pending">{{ status }}</span>

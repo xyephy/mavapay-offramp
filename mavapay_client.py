@@ -35,20 +35,31 @@ class MavaPayClient:
 
     def __init__(self, api_key=None, base_url=None):
         self.api_key = api_key or os.environ.get("MAVAPAY_API_KEY", "")
-        self.base_url = base_url or STAGING_BASE_URL
+        if base_url:
+            self.base_url = base_url
+        elif os.environ.get("MAVAPAY_ENV", "staging").lower() == "production":
+            self.base_url = PRODUCTION_BASE_URL
+        else:
+            self.base_url = STAGING_BASE_URL
 
     def _request(self, method, endpoint, data=None, params=None):
         """Make an authenticated request to MavaPay API."""
         url = f"{self.base_url}{endpoint}"
         headers = {
-            "X-API-KEY": self.api_key,
+            "x-api-key": self.api_key,
             "Content-Type": "application/json",
         }
 
         response = requests.request(
             method, url, json=data, params=params, headers=headers, timeout=30
         )
-        response.raise_for_status()
+        if not response.ok:
+            # Include the API error message, not just the status code
+            try:
+                error_body = response.json()
+            except Exception:
+                error_body = response.text
+            raise Exception(f"{response.status_code}: {error_body}")
         return response.json()
 
     # -------------------------------------------
@@ -108,23 +119,23 @@ class MavaPayClient:
     # Quotes & Payouts
     # -------------------------------------------
 
-    def create_quote(self, amount_sats, currency="ZAR", beneficiary=None):
+    def create_quote(self, amount_cents, currency="ZAR", beneficiary=None):
         """
         Create a quote for BTC-to-fiat conversion.
         Returns a Lightning invoice to pay, which triggers the payout.
 
         Args:
-            amount_sats: Amount in satoshis
+            amount_cents: Amount in target currency subunits
+                          (ZAR cents, NGN kobo, KES subunits)
             currency: Target currency (ZAR, NGN, KES)
             beneficiary: dict with bank details:
+                - name: Account holder name
+                - bankName: Bank name from get_banks()
                 - bankAccountNumber: Account number
-                - bankAccountName: Account holder name
-                - bankCode: Bank code from get_banks()
-                - bankName: Bank name
 
         Returns:
             dict with 'data' containing:
-                - invoice: Lightning invoice (pay this!)
+                - invoice: Lightning invoice
                 - hash: Transaction hash for tracking
                 - exchangeRate: BTC to fiat rate
                 - amountInTargetCurrency: Fiat amount
@@ -133,7 +144,7 @@ class MavaPayClient:
         """
         target_currency = CURRENCY_MAP.get(currency, "ZARCENT")
         payload = {
-            "amount": int(amount_sats),
+            "amount": str(int(amount_cents)),
             "sourceCurrency": "BTCSAT",
             "targetCurrency": target_currency,
             "paymentMethod": "LIGHTNING",

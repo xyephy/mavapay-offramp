@@ -71,6 +71,10 @@ def status_page(tx_hash):
     try:
         result = mavapay.get_transaction(tx_hash, by="hash")
         order = result.get("data", {})
+        # API returns array when querying by hash -- find the withdrawal
+        if isinstance(order, list):
+            withdrawal = next((t for t in order if t.get("type") == "WITHDRAWAL"), None)
+            order = withdrawal or (order[0] if order else {})
         return render_template("status.html", order=order)
     except Exception as e:
         return render_template("status.html", order=None, error=str(e))
@@ -88,17 +92,17 @@ def get_quote():
     """
     try:
         data = request.get_json()
-        amount = int(data.get("amount", 0))
+        amount_zar = float(data.get("amount", 0))
+        amount_cents = int(amount_zar * 100)
         currency = data.get("currency", "ZAR")
 
         beneficiary = {
-            "bankAccountNumber": data.get("account_number", ""),
-            "bankAccountName": data.get("account_name", ""),
-            "bankCode": data.get("bank_code", ""),
+            "name": data.get("account_name", ""),
             "bankName": data.get("bank_name", ""),
+            "bankAccountNumber": data.get("account_number", ""),
         }
 
-        result = mavapay.create_quote(amount, currency, beneficiary)
+        result = mavapay.create_quote(amount_cents, currency, beneficiary)
         quote_data = result.get("data", {})
 
         invoice = quote_data.get("invoice", "")
@@ -111,7 +115,7 @@ def get_quote():
             "exchange_rate": str(quote_data.get("exchangeRate", "")),
             "fiat_amount": str(quote_data.get("amountInTargetCurrency", "")),
             "fee_sats": str(quote_data.get("transactionFeesInSourceCurrency", "0")),
-            "amount_sats": str(quote_data.get("totalAmountInSourceCurrency", amount)),
+            "amount_sats": str(quote_data.get("totalAmountInSourceCurrency", amount_cents)),
             "expiry": quote_data.get("expiry", ""),
         })
     except Exception as e:
@@ -124,15 +128,28 @@ def check_payout(tx_hash):
     try:
         result = mavapay.get_transaction(tx_hash, by="hash")
         tx_data = result.get("data", {})
-        status = str(tx_data.get("status", "pending")).lower()
-        paid = status in ("complete", "success", "paid", "sent")
+
+        # API returns an array when querying by hash (deposit + withdrawal)
+        # Find the WITHDRAWAL entry to track the bank payout status
+        if isinstance(tx_data, list):
+            withdrawal = None
+            deposit = None
+            for tx in tx_data:
+                if tx.get("type") == "WITHDRAWAL":
+                    withdrawal = tx
+                elif tx.get("type") == "DEPOSIT":
+                    deposit = tx
+            tx_data = withdrawal or deposit or (tx_data[0] if tx_data else {})
+
+        status = str(tx_data.get("status", "PENDING")).upper()
+        paid = status == "SUCCESS"
         return jsonify({
             "status": status,
             "paid": paid,
             "data": tx_data,
         })
     except Exception as e:
-        return jsonify({"status": "pending", "paid": False, "error": str(e)})
+        return jsonify({"status": "PENDING", "paid": False, "error": str(e)})
 
 
 @app.route("/api/price")
